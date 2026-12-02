@@ -1,3 +1,4 @@
+import os
 import json
 import argparse
 import random
@@ -37,7 +38,7 @@ def setup_configuration():
     DATABASE_NAME = config["database_name"]
     DATABASE_USERNAME = config["database_admin_username"]
     DATABASE_PASSWORD = config["database_admin_password"]
-    DATABASE_URL = config["database_url"]
+    DATABASE_URL = os.environ.get("CC_DATABASE_URL", config["database_url"])
     DATABASE_PORT = config["database_port"]
 
 def validate_user(username: str, password: str, extra_data: str) -> bool:

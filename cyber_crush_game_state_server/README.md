@@ -34,7 +34,7 @@ The game state server informs about the state of the game by provideing a game s
 - **Output:** The new game state, in the same format as `GET /game_state`.
 
 ## Admin authentication
-`/admin` and `/admin/game_state` use HTTP Basic auth. Set `admin_username` and `admin_password` in the configuration file of each environment (`server.conf` for local runs, `server.docker.conf` for Docker). **Change the default password** before any real event. If either value is empty, both admin endpoints answer `503` and stay disabled. `GET /game_state` stays public.
+`/admin` and `/admin/game_state` use HTTP Basic auth. Set `admin_username` and `admin_password` in `server.conf` (Docker uses the same file). **Change the default password** before any real event. If either value is empty, both admin endpoints answer `503` and stay disabled. `GET /game_state` stays public.
 
 ## Terminal interface
 When started in a real terminal (`cargo run`), the server also shows the ratatui menu. Without a terminal (for example in Docker), it skips the menu and only the web page is available.

@@ -5,10 +5,10 @@ python3 setup_database.py
 
 if [ "$LOAD_EXAMPLE_DATA" = "true" ]; then
     already_loaded=$(python3 - <<'PY'
-import json, psycopg2
+import json, os, psycopg2
 c = json.load(open("../../server.conf"))
 conn = psycopg2.connect(dbname=c["database_name"], user=c["database_admin_username"],
-                        password=c["database_admin_password"], host=c["database_url"], port=c["database_port"])
+                        password=c["database_admin_password"], host=os.environ.get("CC_DATABASE_URL", c["database_url"]), port=c["database_port"])
 cur = conn.cursor()
 cur.execute("SELECT COUNT(*) FROM users")
 print(cur.fetchone()[0])

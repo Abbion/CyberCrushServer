@@ -1,3 +1,4 @@
+import os
 import psycopg2
 import json
 
@@ -16,7 +17,7 @@ def setup_configuration():
     DATABASE_NAME = config["database_name"]
     DATABASE_USERNAME = config["database_admin_username"]
     DATABASE_PASSWORD = config["database_admin_password"]
-    DATABASE_URL = config["database_url"]
+    DATABASE_URL = os.environ.get("CC_DATABASE_URL", config["database_url"])
     DATABASE_PORT = config["database_port"]
 
 def logout_all_users(db_connection):

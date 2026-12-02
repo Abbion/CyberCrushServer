@@ -1,27 +1,28 @@
 # Start everything: docker compose up --build
 # Start with example data: LOAD_EXAMPLE_DATA=true docker compose up --build
 # Override a host port if it is taken, e.g. AUTHENTICATION_HOST_PORT=3010 (container ports stay the same).
-# Credentials below must match server.docker.conf.
+# All settings and credentials come from server.conf (single source of truth).
 x-server: &server
   restart: unless-stopped
   depends_on:
     db_init:
       condition: service_completed_successfully
   volumes:
-    - ./server.docker.conf:/app/server.conf:ro
+    - ./server.conf:/app/server.conf:ro
+  environment:
+    CC_DATABASE_URL: db
 
 services:
   db:
     image: postgres:16
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: cc_database
-      POSTGRES_USER: kijanka_tu_byla
-      POSTGRES_PASSWORD: "W@n!l!0we_l1lje"
+    entrypoint: ["sh", "/app/db_entrypoint.sh"]
     volumes:
       - db_data:/var/lib/postgresql/data
+      - ./server.conf:/app/server.conf:ro
+      - ./docker/db_entrypoint.sh:/app/db_entrypoint.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kijanka_tu_byla -d cc_database"]
+      test: ["CMD-SHELL", "pg_isready"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -32,8 +33,9 @@ services:
       dockerfile: docker/db_init.Dockerfile
     environment:
       LOAD_EXAMPLE_DATA: ${LOAD_EXAMPLE_DATA:-false}
+      CC_DATABASE_URL: db
     volumes:
-      - ./server.docker.conf:/app/server.conf:ro
+      - ./server.conf:/app/server.conf:ro
     depends_on:
       db:
         condition: service_healthy

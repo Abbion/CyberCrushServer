@@ -9,9 +9,7 @@ pub struct ServerConfiguration {
     database_admin_password: String,
     database_url: String,
     pub database_password_pepper: String,
-    #[serde(default)]
     pub admin_username: String,
-    #[serde(default)]
     pub admin_password: String,
     server_address: String,
     authentication_server_port: u16,
@@ -40,12 +38,17 @@ impl ServerConfiguration {
 
     pub fn load(server_configuration_file_path: &str) -> ServerConfiguration {
         let configuration_data = fs::read_to_string(server_configuration_file_path).expect("Failed to load configuration data");
-        let server_config: ServerConfiguration = match serde_json::from_str(&configuration_data) {
+        let mut server_config: ServerConfiguration = match serde_json::from_str(&configuration_data) {
             Ok(config) => config,
             Err(error) => {
                 panic!("Error: Reading server configuration failed: {}", error);
             }
         };
+
+        // Docker reaches the database by service name, not by the address used for local runs.
+        if let Ok(database_url) = std::env::var("CC_DATABASE_URL") {
+            server_config.database_url = database_url;
+        }
 
         return server_config;
     }

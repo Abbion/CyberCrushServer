@@ -12,7 +12,6 @@ cd "$(dirname "$0")"
 
 SERVICES=(authentication data bank chat news game_state hacking logs_viewer proxy)
 DEFAULT_PORTS=(3000 3001 3002 3003 3004 3005 3006 8080 80)
-ENV_FILE=".env"
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31mError: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -35,22 +34,31 @@ port_in_use() {
     fi
 }
 
+# Settings live in server.conf only. Host ports are chosen per run and passed to docker compose
+# as environment variables. If the stack already runs, its current ports are kept.
 choose_ports() {
-    # Keep earlier choices so the ports stay stable between runs.
-    if [ -f "$ENV_FILE" ] && [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
-        local complete=true
-        for s in "${SERVICES[@]}"; do grep -q "^$(echo "$s" | tr a-z A-Z)_HOST_PORT=" "$ENV_FILE" || complete=false; done
-        $complete && return
-        docker compose down >/dev/null 2>&1
-    fi
-    : > "$ENV_FILE"
     local used=" "
     for i in "${!SERVICES[@]}"; do
-        local port=${DEFAULT_PORTS[$i]}
-        while port_in_use "$port" || [[ "$used" == *" $port "* ]]; do port=$((port + 100)); done
+        local var; var="$(echo "${SERVICES[$i]}" | tr a-z A-Z)_HOST_PORT"
+        local port; port=$(running_port "${SERVICES[$i]}" "${DEFAULT_PORTS[$i]}")
+        if [ -z "$port" ]; then
+            port=${DEFAULT_PORTS[$i]}
+            while port_in_use "$port" || [[ "$used" == *" $port "* ]]; do port=$((port + 100)); done
+            [ "$port" != "${DEFAULT_PORTS[$i]}" ] && echo "Port ${DEFAULT_PORTS[$i]} is busy, using $port for ${SERVICES[$i]} server."
+        fi
         used+="$port "
-        echo "$(echo "${SERVICES[$i]}" | tr a-z A-Z)_HOST_PORT=$port" >> "$ENV_FILE"
-        [ "$port" != "${DEFAULT_PORTS[$i]}" ] && echo "Port ${DEFAULT_PORTS[$i]} is busy, using $port for ${SERVICES[$i]} server."
+        export "$var=$port"
+    done
+}
+
+# Prints the host port of a running service, or nothing.
+running_port() {
+    docker compose port "$1" "$2" 2>/dev/null | sed 's/.*://'
+}
+
+service_port() {
+    for i in "${!SERVICES[@]}"; do
+        [ "${SERVICES[$i]}" = "$1" ] && echo "${DEFAULT_PORTS[$i]}" && return
     done
 }
 
@@ -60,19 +68,18 @@ lan_ip() {
 
 show_urls() {
     local ip; ip=$(lan_ip)
-    local proxy_port; proxy_port=$(grep "^PROXY_HOST_PORT=" "$ENV_FILE" 2>/dev/null | cut -d= -f2)
+    local proxy_port; proxy_port=$(running_port proxy 80)
     local suffix=""; [ "${proxy_port:-80}" != "80" ] && suffix=":$proxy_port"
     say "Backend is running. Use these addresses (names work in a browser, curl and your frontend code):"
     local names=(authentication:auth data:data bank:bank chat:chat news:news game_state:game-state hacking:hacking logs_viewer:logs)
     for pair in "${names[@]}"; do
         local s=${pair%%:*} host=${pair##*:}
-        local var port
-        var="$(echo "$s" | tr a-z A-Z)_HOST_PORT"
-        port=$(grep "^$var=" "$ENV_FILE" 2>/dev/null | cut -d= -f2)
+        local port
+        port=$(running_port "$s" "$(service_port "$s")")
         printf '  %-15s http://%s.cybercrush.localhost%s   (or http://localhost:%s)\n' "$s" "$host" "$suffix" "${port:-?}"
     done
     echo
-    echo "Game state admin page: http://game-state.cybercrush.localhost$suffix/admin (login: admin_username / admin_password from server.docker.conf)"
+    echo "Game state admin page: http://game-state.cybercrush.localhost$suffix/admin (login: admin_username / admin_password from server.conf)"
     [ -n "$ip" ] && echo && echo "A phone or another computer cannot use the .localhost names. Use http://$ip:<port> with the ports above."
     echo
     echo "Test users come from utils/database/example_data/example_users.json."
